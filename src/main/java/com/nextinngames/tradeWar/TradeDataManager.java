@@ -1,10 +1,12 @@
 package com.nextinngames.tradeWar;
 
+import com.nextinngames.tradeWar.policy.AgreementProposal;
 import com.nextinngames.tradeWar.policy.PolicyHolder;
 import com.nextinngames.tradeWar.policy.PolicyRules;
 import com.nextinngames.tradeWar.policy.PolicyScope;
 import com.nextinngames.tradeWar.policy.PolicySet;
 import com.nextinngames.tradeWar.policy.Tariff;
+import com.nextinngames.tradeWar.policy.TradeAgreement;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -19,12 +21,15 @@ import java.util.function.Consumer;
 public class TradeDataManager {
     private static final String NATIONS_PATH = "policies.nations";
     private static final String TOWNS_PATH = "policies.towns";
+    private static final String PROPOSALS_PATH = "agreement-proposals";
 
     private final TradeWar plugin;
 
     // Holder Name -> its policies. Town entries only take effect while that town has no nation.
     public final Map<String, PolicySet> nationPolicies = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     public final Map<String, PolicySet> townPolicies = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    /** Trade agreements offered but not yet accepted or denied. */
+    public final List<AgreementProposal> proposals = new ArrayList<>();
 
     public TradeDataManager(TradeWar plugin) {
         this.plugin = plugin;
@@ -67,9 +72,13 @@ public class TradeDataManager {
         }
 
         String targetType = scope == PolicyScope.NATION ? Tariff.NATION : Tariff.TOWN;
+        PolicyHolder oldHolder = new PolicyHolder(scope, oldName);
+        PolicyHolder newHolder = new PolicyHolder(scope, newName);
+        proposals.replaceAll(p -> p.involves(oldHolder) ? p.renamed(oldHolder, newHolder) : p);
         for (Map<String, PolicySet> holders : List.of(nationPolicies, townPolicies)) {
             for (PolicySet set : holders.values()) {
                 set.tariffs.replaceAll(t -> t.targets(targetType, oldName) ? t.withTargetName(newName) : t);
+                set.agreements.replaceAll(a -> a.isWith(targetType, oldName) ? a.withPartnerName(newName) : a);
                 if (scope == PolicyScope.TOWN && set.sanctions.remove(PolicyRules.townKey(oldName))) {
                     set.sanctions.add(PolicyRules.townKey(newName));
                 }
@@ -81,6 +90,36 @@ public class TradeDataManager {
     }
 
     /**
+     * Removes every agreement with {@code holder} from its partners (and the holder's own copies),
+     * and every pending proposal involving it. Used when a holder is deleted or a town joins a nation.
+     *
+     * @return the partners that had an agreement with the holder
+     */
+    public Set<PolicyHolder> dropAgreements(PolicyHolder holder) {
+        Set<PolicyHolder> partners = new LinkedHashSet<>();
+        PolicySet own = get(holder);
+        if (own != null) {
+            own.agreements.forEach(a -> partners.add(a.partner()));
+            own.agreements.clear();
+            pruneIfEmpty(holder);
+        }
+        for (PolicyScope scope : PolicyScope.values()) {
+            Iterator<Map.Entry<String, PolicySet>> it = policiesFor(scope).entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<String, PolicySet> entry = it.next();
+                if (entry.getValue().agreements.removeIf(a -> a.isWith(holder))) {
+                    partners.add(new PolicyHolder(scope, entry.getKey()));
+                    if (entry.getValue().isEmpty()) {
+                        it.remove();
+                    }
+                }
+            }
+        }
+        proposals.removeIf(p -> p.involves(holder));
+        return partners;
+    }
+
+    /**
      * Saves all in-memory data to data.yml
      */
     public void saveData() {
@@ -88,6 +127,13 @@ public class TradeDataManager {
         FileConfiguration config = new YamlConfiguration();
         write(config, NATIONS_PATH, nationPolicies);
         write(config, TOWNS_PATH, townPolicies);
+        List<Map<String, Object>> serializedProposals = new ArrayList<>();
+        for (AgreementProposal proposal : proposals) {
+            serializedProposals.add(proposal.toMap());
+        }
+        if (!serializedProposals.isEmpty()) {
+            config.set(PROPOSALS_PATH, serializedProposals);
+        }
 
         try {
             config.save(file);
@@ -111,6 +157,11 @@ public class TradeDataManager {
             config.set(base + ".tariffs", tariffs);
             config.set(base + ".sanctions", new ArrayList<>(set.sanctions));
             config.set(base + ".embargoes", new ArrayList<>(set.embargoes));
+            List<Map<String, Object>> agreements = new ArrayList<>();
+            for (TradeAgreement agreement : set.agreements) {
+                agreements.add(agreement.toMap());
+            }
+            config.set(base + ".agreements", agreements);
         }
     }
 
@@ -120,6 +171,7 @@ public class TradeDataManager {
     public void reload() {
         nationPolicies.clear();
         townPolicies.clear();
+        proposals.clear();
         loadData();
     }
 
@@ -134,6 +186,13 @@ public class TradeDataManager {
         Consumer<String> warn = msg -> plugin.getLogger().warning(msg);
         read(config.getConfigurationSection(NATIONS_PATH), nationPolicies, warn);
         read(config.getConfigurationSection(TOWNS_PATH), townPolicies, warn);
+        for (Map<?, ?> map : config.getMapList(PROPOSALS_PATH)) {
+            try {
+                proposals.add(AgreementProposal.fromMap(map));
+            } catch (Exception e) {
+                warn.accept("Failed to load a trade agreement proposal: " + map);
+            }
+        }
 
         if (migrateLegacy(config, nationPolicies, townPolicies, warn)) {
             File backup = new File(plugin.getDataFolder(), "data.yml.pre-towny-commands");
@@ -164,6 +223,13 @@ public class TradeDataManager {
             }
             set.sanctions.addAll(section.getStringList(holder + ".sanctions"));
             set.embargoes.addAll(section.getStringList(holder + ".embargoes"));
+            for (Map<?, ?> map : section.getMapList(holder + ".agreements")) {
+                try {
+                    set.putAgreement(TradeAgreement.fromMap(map));
+                } catch (Exception e) {
+                    warn.accept("Failed to load a trade agreement for: " + holder);
+                }
+            }
         }
     }
 

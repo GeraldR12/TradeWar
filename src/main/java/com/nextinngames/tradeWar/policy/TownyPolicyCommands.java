@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Registers tariff, sanction and embargo as Towny addon subcommands of both /town and /nation,
+ * Registers tariff, sanction, embargo and agreement as Towny addon subcommands of both /town and /nation,
  * plus /townyadmin reload tradewar.
  */
 public final class TownyPolicyCommands {
@@ -25,7 +25,8 @@ public final class TownyPolicyCommands {
             for (PolicySubCommand command : List.of(
                     new TariffCommand(plugin, scope),
                     new SanctionCommand(plugin, scope),
-                    new EmbargoCommand(plugin, scope))) {
+                    new EmbargoCommand(plugin, scope),
+                    new AgreementCommand(plugin, scope))) {
                 AddonCommand addon = new AddonCommand(scope.commandType(), command.name(), command);
                 if (TownyCommandAddonAPI.addSubCommand(addon)) {
                     registered.add(addon);
@@ -40,7 +41,7 @@ public final class TownyPolicyCommands {
         } else {
             plugin.getLogger().warning("/ta reload tradewar is already registered by another plugin; skipped.");
         }
-        plugin.getLogger().info("Registered " + registered.size() + " Towny subcommands (/t and /n: tariff, sanction, embargo; /ta reload tradewar).");
+        plugin.getLogger().info("Registered " + registered.size() + " Towny subcommands (/t and /n: tariff, sanction, embargo, agreement; /ta reload tradewar).");
     }
 
     public void unregister() {

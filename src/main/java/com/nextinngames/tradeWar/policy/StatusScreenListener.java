@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Adds [Trade Tariffs] / [Trade Sanctions] / [Trade Embargoes] hover entries to the /town and /nation screens,
+ * Adds [Trade Tariffs] / [Trade Sanctions] / [Trade Embargoes] / [Trade Agreements] hover entries to the /town and /nation screens,
  * styled like Towny's own [Residents] entry. Only non-empty entries are shown.
  * <p>
  * A town in a nation shows its nation's policies, since those are the ones that apply to its shops.
@@ -70,8 +70,14 @@ public class StatusScreenListener implements Listener {
             sanctions.add(SanctionCommand.prefixedDisplay(key));
         }
         List<String> embargoes = new ArrayList<>(policies.embargoes);
+        List<String> agreements = new ArrayList<>();
+        for (TradeAgreement agreement : policies.agreements) {
+            if (!agreement.isExpired(now)) {
+                agreements.add("§a" + AgreementCommand.describe(agreement, now));
+            }
+        }
 
-        if (tariffs.isEmpty() && sanctions.isEmpty() && embargoes.isEmpty()) {
+        if (tariffs.isEmpty() && sanctions.isEmpty() && embargoes.isEmpty() && agreements.isEmpty()) {
             return;
         }
 
@@ -79,6 +85,7 @@ public class StatusScreenListener implements Listener {
         addEntry(entries, "tradewar_tariffs", "Trade Tariffs", tariffs, "\n", setBy);
         addEntry(entries, "tradewar_sanctions", "Trade Sanctions", sanctions, "§f, ", setBy);
         addEntry(entries, "tradewar_embargoes", "Trade Embargoes", embargoes, "§f, ", setBy);
+        addEntry(entries, "tradewar_agreements", "Trade Agreements", agreements, "\n", setBy);
         insertAfter(screen, anchor, skipForeign, entries);
     }
 

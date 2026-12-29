@@ -1,9 +1,12 @@
 package com.nextinngames.tradeWar;
 
+import com.nextinngames.tradeWar.policy.AgreementProposal;
+import com.nextinngames.tradeWar.policy.PolicyHolder;
 import com.nextinngames.tradeWar.policy.PolicyRules;
 import com.nextinngames.tradeWar.policy.PolicyScope;
 import com.nextinngames.tradeWar.policy.PolicySet;
 import com.nextinngames.tradeWar.policy.Tariff;
+import com.nextinngames.tradeWar.policy.TradeAgreement;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -89,5 +92,52 @@ class TradeDataManagerTest {
         assertEquals(Set.of("Republic"), freeport.embargoes);
         assertEquals(List.of(new Tariff(Tariff.NATION, "Republic", 5.0, 0L)), freeport.tariffs);
         assertEquals(Set.of("UnitedKingdom"), data.nationPolicies.get("Republic").embargoes);
+    }
+
+    private static final PolicyHolder SPAIN = new PolicyHolder(PolicyScope.NATION, "Spain");
+    private static final PolicyHolder ITALY = new PolicyHolder(PolicyScope.NATION, "Italy");
+    private static final PolicyHolder FREEPORT = new PolicyHolder(PolicyScope.TOWN, "Freeport");
+
+    /** Signs an agreement the way Agreements.sign does: a mirrored copy on each side. */
+    private static void sign(TradeDataManager data, PolicyHolder a, PolicyHolder b, String item, double pct) {
+        data.getOrCreate(a).putAgreement(new TradeAgreement(b.targetType(), b.name(), item, pct, 0L));
+        data.getOrCreate(b).putAgreement(new TradeAgreement(a.targetType(), a.name(), item, pct, 0L));
+    }
+
+    @Test
+    void renameRewritesAgreementPartnersAndProposals() {
+        TradeDataManager data = new TradeDataManager(null);
+        sign(data, SPAIN, ITALY, "IRON_INGOT", 10.0);
+        data.proposals.add(new AgreementProposal(FREEPORT, ITALY, null, 5.0, 0L, 0L));
+
+        data.applyRename(PolicyScope.NATION, "Italy", "Rome");
+
+        assertNull(data.nationPolicies.get("Italy"));
+        assertEquals(List.of(new TradeAgreement(Tariff.NATION, "Spain", "IRON_INGOT", 10.0, 0L)),
+                data.nationPolicies.get("Rome").agreements);
+        assertEquals(List.of(new TradeAgreement(Tariff.NATION, "Rome", "IRON_INGOT", 10.0, 0L)),
+                data.nationPolicies.get("Spain").agreements);
+        assertEquals(new PolicyHolder(PolicyScope.NATION, "Rome"), data.proposals.get(0).to());
+    }
+
+    @Test
+    void droppingAHolderEndsBothSidesAndItsOffers() {
+        TradeDataManager data = new TradeDataManager(null);
+        sign(data, SPAIN, FREEPORT, null, 5.0);
+        sign(data, ITALY, FREEPORT, "STONE", 8.0);
+        sign(data, SPAIN, ITALY, "IRON_INGOT", 10.0);
+        data.nationPolicies.get("Spain").embargoes.add("Cuba");
+        data.proposals.add(new AgreementProposal(FREEPORT, SPAIN, "OAK_LOG", 5.0, 0L, 0L));
+        data.proposals.add(new AgreementProposal(SPAIN, ITALY, "OAK_LOG", 5.0, 0L, 0L));
+
+        Set<PolicyHolder> partners = data.dropAgreements(FREEPORT);
+
+        assertEquals(Set.of(SPAIN, ITALY), partners);
+        assertNull(data.townPolicies.get("Freeport"));
+        assertEquals(1, data.nationPolicies.get("Spain").agreements.size());
+        assertEquals(1, data.nationPolicies.get("Italy").agreements.size());
+        assertTrue(data.nationPolicies.get("Spain").agreements.get(0).isWith(ITALY));
+        assertEquals(1, data.proposals.size());
+        assertFalse(data.proposals.get(0).involves(FREEPORT));
     }
 }

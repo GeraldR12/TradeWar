@@ -5,6 +5,7 @@ import com.nextinngames.tradeWar.policy.PolicyRules;
 import com.nextinngames.tradeWar.policy.PolicyScope;
 import com.nextinngames.tradeWar.policy.PolicySet;
 import com.nextinngames.tradeWar.policy.Tariff;
+import com.nextinngames.tradeWar.policy.TradeAgreement;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -71,6 +72,69 @@ public final class TradeStatusAggregator {
             result.put(entry.getKey(), new TradeStatus(entry.getKey(), List.copyOf(entry.getValue())));
         }
         return result;
+    }
+
+    /** One active trade agreement as shown on a town's map marker. */
+    public record AgreementEntry(String partner, String item, double percentage, long expiresAt) {
+    }
+
+    /**
+     * Works out, per town, the active trade agreements its holder (its nation, or the town itself) has signed.
+     * Agreements with a partner that no longer exists, or a partner town that has since joined a nation, are skipped.
+     */
+    public Map<String, List<AgreementEntry>> aggregateAgreements(
+            Set<String> townNames,
+            Set<String> nationNames,
+            Map<String, List<String>> townsByNation,
+            Map<String, PolicySet> nationPolicies,
+            Map<String, PolicySet> townPolicies,
+            long now
+    ) {
+        Map<String, String> townByLower = byLower(townNames);
+        Map<String, String> nationByLower = byLower(nationNames);
+        Set<String> townsInNations = new HashSet<>();
+        townsByNation.values().forEach(towns -> towns.forEach(t -> townsInNations.add(t.toLowerCase(Locale.ROOT))));
+
+        Map<String, List<AgreementEntry>> byTown = new LinkedHashMap<>();
+        for (Map.Entry<String, PolicySet> entry : nationPolicies.entrySet()) {
+            String host = nationByLower.get(entry.getKey().toLowerCase(Locale.ROOT));
+            if (host != null) {
+                collectAgreements(entry.getValue(), townsByNation.getOrDefault(host, List.of()), now,
+                        townByLower, nationByLower, townsInNations, byTown);
+            }
+        }
+        for (Map.Entry<String, PolicySet> entry : townPolicies.entrySet()) {
+            String host = townByLower.get(entry.getKey().toLowerCase(Locale.ROOT));
+            if (host != null && !townsInNations.contains(host.toLowerCase(Locale.ROOT))) {
+                collectAgreements(entry.getValue(), List.of(host), now, townByLower, nationByLower, townsInNations, byTown);
+            }
+        }
+        return byTown;
+    }
+
+    private static void collectAgreements(PolicySet policies, List<String> ownTowns, long now,
+                                          Map<String, String> townByLower, Map<String, String> nationByLower,
+                                          Set<String> townsInNations, Map<String, List<AgreementEntry>> byTown) {
+        for (TradeAgreement agreement : policies.agreements) {
+            if (agreement.isExpired(now)) {
+                continue;
+            }
+            String partner;
+            if (Tariff.NATION.equals(agreement.partnerType())) {
+                String nation = nationByLower.get(agreement.partnerName().toLowerCase(Locale.ROOT));
+                partner = nation == null ? null : new PolicyHolder(PolicyScope.NATION, nation).mapLabel();
+            } else {
+                String town = townByLower.get(agreement.partnerName().toLowerCase(Locale.ROOT));
+                partner = town == null || townsInNations.contains(town.toLowerCase(Locale.ROOT)) ? null : town;
+            }
+            if (partner == null) {
+                continue;
+            }
+            AgreementEntry entry = new AgreementEntry(partner, agreement.item(), agreement.percentage(), agreement.expiryTime());
+            for (String town : ownTowns) {
+                byTown.computeIfAbsent(town, k -> new ArrayList<>()).add(entry);
+            }
+        }
     }
 
     private static void collect(PolicyHolder holder, PolicySet policies, Filter filter, long now,

@@ -69,6 +69,10 @@ public class SanctionCommand extends PolicySubCommand {
         Bukkit.broadcastMessage("§l[TradeWar] §lSANCTION! " + announceName(holder)
                 + " §ehas officially sanctioned " + target.kind() + " §f" + target.displayName() + "§e from doing business!");
         playGlobalAlert();
+        if (target.isTown()) {
+            Agreements.breakForHostility(plugin, holder, Agreements.governingTarget(Tariff.TOWN, target.displayName()),
+                    "a sanction on " + target.displayName());
+        }
 
         String[][] fields = {
                 {"Issued By", player.getName()},

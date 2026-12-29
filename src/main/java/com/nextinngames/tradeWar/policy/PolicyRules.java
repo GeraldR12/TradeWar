@@ -44,6 +44,23 @@ public final class PolicyRules {
     }
 
     /**
+     * The trade agreement discount a buyer governed by {@code buyerHolder} gets on {@code material}: the highest
+     * active agreement with that holder covering the item (an item-specific one or an all-goods one). Not summed.
+     */
+    public static double applicableDiscount(List<TradeAgreement> agreements, PolicyHolder buyerHolder, String material, long now) {
+        if (agreements == null || buyerHolder == null) {
+            return 0.0;
+        }
+        double best = 0.0;
+        for (TradeAgreement agreement : agreements) {
+            if (!agreement.isExpired(now) && agreement.isWith(buyerHolder) && agreement.covers(material)) {
+                best = Math.max(best, agreement.percentage());
+            }
+        }
+        return best;
+    }
+
+    /**
      * Whether a sanction list covers the given player or their town.
      */
     public static boolean isSanctioned(Set<String> sanctions, String townName, UUID playerId) {

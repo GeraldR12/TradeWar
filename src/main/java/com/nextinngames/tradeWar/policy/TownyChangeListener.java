@@ -9,10 +9,13 @@ import com.palmergames.bukkit.towny.event.RenameNationEvent;
 import com.palmergames.bukkit.towny.event.RenameTownEvent;
 import com.palmergames.bukkit.towny.object.Resident;
 import com.palmergames.bukkit.towny.object.Town;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+
+import java.util.Set;
 
 /**
  * Keeps trade policies in step with Towny: renames carry policies over, deletions drop the holder's own policies,
@@ -29,6 +32,16 @@ public class TownyChangeListener implements Listener {
     public void onTownJoinNation(NationAddTownEvent event) {
         notifyTown(event.getTown(), "§e[TradeWar] Your town's own tariffs, sanctions and embargoes are paused while it is part of the Nation of "
                 + event.getNation().getName() + ". The nation's trade policy now applies.");
+        // Agreements are not paused but ended: the partner agreed with the town, not with its new nation.
+        PolicyHolder town = new PolicyHolder(PolicyScope.TOWN, event.getTown().getName());
+        Set<PolicyHolder> partners = plugin.getData().dropAgreements(town);
+        if (!partners.isEmpty()) {
+            plugin.getData().saveData();
+            for (PolicyHolder partner : partners) {
+                Bukkit.broadcastMessage("§l[TradeWar] §eThe trade agreement between the §f" + town.label() + " §eand the §f"
+                        + partner.label() + " §ehas ended: " + town.name() + " joined the Nation of " + event.getNation().getName() + ".");
+            }
+        }
         refreshMaps();
     }
 
@@ -52,17 +65,17 @@ public class TownyChangeListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTownDelete(DeleteTownEvent event) {
-        if (plugin.getData().townPolicies.remove(event.getTownName()) != null) {
-            plugin.getData().saveData();
-        }
+        plugin.getData().dropAgreements(new PolicyHolder(PolicyScope.TOWN, event.getTownName())); // Also drops pending offers.
+        plugin.getData().townPolicies.remove(event.getTownName());
+        plugin.getData().saveData();
         refreshMaps();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onNationDelete(DeleteNationEvent event) {
-        if (plugin.getData().nationPolicies.remove(event.getNationName()) != null) {
-            plugin.getData().saveData();
-        }
+        plugin.getData().dropAgreements(new PolicyHolder(PolicyScope.NATION, event.getNationName())); // Also drops pending offers.
+        plugin.getData().nationPolicies.remove(event.getNationName());
+        plugin.getData().saveData();
         refreshMaps();
     }
 
