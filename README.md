@@ -99,7 +99,7 @@ A town in a nation shows its nation's policies, labeled "Set by the Nation of ..
 
 This re-reads `config.yml` and `data.yml` and redraws the map layers without a restart. It uses Towny's own reload permission, `towny.command.townyadmin.reload`.
 - **Applies right away:** `bluemap/pl3xmap.show-*`, `tariffs.max-percentage`, `agreements.*` and `discord-webhook-url`.
-- **Needs a restart:** `bluemap.enabled`/`pl3xmap.enabled`, the layer labels, and a custom Pl3xMap agreement icon.
+- **Needs a restart:** `bluemap.enabled`/`pl3xmap.enabled`, the layer labels, `pl3xmap.z-index`, and a custom Pl3xMap agreement icon.
 
 **Towny changes are followed automatically:**
 - **Joining a nation:** when a town joins a nation, its own policies are **paused**, and its online residents are told. Policies the town set while independent stay saved. Its trade agreements are not paused but **ended** on both sides (the partner agreed with the town, not with its new nation).
@@ -166,12 +166,14 @@ pl3xmap:
   show-sanctions: true
   show-embargoes: true
   show-agreements: true
+  z-index: 640
 ```
 
 - `pl3xmap.enabled` — master switch for the Pl3xMap layer. No effect if Pl3xMap isn't installed either way.
 - `pl3xmap.layer-label` — display name of the layer toggle shown in the Pl3xMap UI.
 - `pl3xmap.show-tariffs` / `show-sanctions` / `show-embargoes` — same as the BlueMap options, configured separately so each map can show different restriction types.
 - `pl3xmap.show-agreements` — show the green handshake icons for trade agreements.
+- `pl3xmap.z-index` — drawing order of the TradeWar icons (default 640). It keeps them above town and nation icons (600) and below tooltips (650). Raise it if another map addon still draws over them. Needs a restart.
 
 ### BlueMap integration
 

@@ -23,3 +23,6 @@ pl3xmap:
   show-sanctions: true
   show-embargoes: true
   show-agreements: true
+  # Drawing order of the TradeWar icons. 640 puts them above other plugins' icons (600) but below tooltips (650).
+  # Raise it if another map addon still draws over them.
+  z-index: 640

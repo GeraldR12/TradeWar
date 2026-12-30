@@ -56,6 +56,13 @@ import java.util.Set;
 public final class Pl3xMapMarkerManager implements EventListener {
 
     private static final String LAYER_KEY = "tradewar";
+    /**
+     * Our own Leaflet pane, so the icons can be drawn above other plugins' icons (Leaflet's marker pane is 600).
+     * The name must not contain a hyphen: Pl3xMap reads it back from the pane's CSS class.
+     */
+    private static final String PANE = "tradewar";
+    /** Above Leaflet's marker pane (600), below its tooltip (650) and popup (700) panes. */
+    private static final int DEFAULT_Z_INDEX = 640;
     private static final String ICON_KEY_PREFIX = "tradewar_alert_";
     private static final String AGREEMENT_ICON_KEY = "tradewar_agreement";
     private static final String AGREEMENT_ICON_OVERRIDE = "icons/agreement.png";
@@ -278,6 +285,7 @@ public final class Pl3xMapMarkerManager implements EventListener {
         Marker<?> marker = Marker.icon(TradeMarkerFormatter.markerId(townName), placement.x(), placement.z(),
                         iconKey(status.severity()), ICON_DISPLAY_SIZE)
                 .setAnchor(Vector.of(ICON_DISPLAY_SIZE / 2.0, ICON_DISPLAY_SIZE / 2.0))
+                .setPane(PANE)
                 .setOptions(Options.builder()
                         .tooltipContent(TradeMarkerFormatter.label(status))
                         .popupContent(TradeMarkerFormatter.detailHtml(status, now))
@@ -298,6 +306,7 @@ public final class Pl3xMapMarkerManager implements EventListener {
         double anchorX = besideWarning ? -(ICON_DISPLAY_SIZE / 2.0 + 2.0) : ICON_DISPLAY_SIZE / 2.0;
         Marker<?> marker = Marker.icon(markerId, placement.x(), placement.z(), AGREEMENT_ICON_KEY, ICON_DISPLAY_SIZE)
                 .setAnchor(Vector.of(anchorX, ICON_DISPLAY_SIZE / 2.0))
+                .setPane(PANE)
                 .setOptions(Options.builder()
                         .tooltipContent(TradeMarkerFormatter.agreementLabel(townName))
                         .popupContent(TradeMarkerFormatter.agreementHtml(townName, entries, now))
@@ -350,6 +359,8 @@ public final class Pl3xMapMarkerManager implements EventListener {
         SimpleLayer layer = new SimpleLayer(LAYER_KEY, () -> label);
         layer.setShowControls(true);
         layer.setDefaultHidden(false);
+        layer.setPane(PANE);
+        layer.setZIndex(plugin.getConfig().getInt("pl3xmap.z-index", DEFAULT_Z_INDEX));
         world.getLayerRegistry().register(layer);
         return layer;
     }
