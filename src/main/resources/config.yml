@@ -3,6 +3,12 @@ discord-webhook-url: "YOUR_WEBHOOK_URL_HERE"
 tariffs:
   max-percentage: 100.0
 
+agreements:
+  # Highest discount a trade agreement can give (both ways).
+  max-percentage: 50.0
+  # How long an offer waits for the other side to accept, e.g. 30m, 12h, 1d.
+  proposal-timeout: "24h"
+
 bluemap:
   enabled: true
   marker-set-label: "Trade Wars"
@@ -16,3 +22,7 @@ pl3xmap:
   show-tariffs: true
   show-sanctions: true
   show-embargoes: true
+  show-agreements: true
+  # Drawing order of the TradeWar icons. 640 puts them above other plugins' icons (600) but below tooltips (650).
+  # Raise it if another map addon still draws over them.
+  z-index: 640

@@ -1,5 +1,6 @@
 package com.nextinngames.tradeWar.bluemap;
 
+import java.util.List;
 import java.util.Locale;
 
 public final class TradeMarkerFormatter {
@@ -36,6 +37,29 @@ public final class TradeMarkerFormatter {
         sb.append("<i>Restrictions: ").append(status.restrictions().size()).append("</i><br/><br/>");
         for (TradeRestriction r : status.restrictions()) {
             sb.append(section(r, now));
+        }
+        sb.append("</div>");
+        return sb.toString();
+    }
+
+    public static String agreementMarkerId(String townName) {
+        return "agreement-" + townName.toLowerCase(Locale.ROOT);
+    }
+
+    public static String agreementLabel(String townName) {
+        return "\uD83E\uDD1D " + townName;
+    }
+
+    public static String agreementHtml(String townName, List<TradeStatusAggregator.AgreementEntry> agreements, long now) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<div class=\"tradewar-popup\"><b>").append(escape(townName)).append("</b><br/>");
+        sb.append("<i>Trade agreements: ").append(agreements.size()).append("</i><br/><br/>");
+        for (TradeStatusAggregator.AgreementEntry a : agreements) {
+            sb.append("\uD83E\uDD1D <b>TRADE AGREEMENT</b><br/>")
+                    .append("With: ").append(escape(a.partner())).append("<br/>")
+                    .append(formatPercentage(a.percentage())).append("% off ")
+                    .append(a.item() == null ? "all goods" : escape(a.item())).append(", both ways<br/>")
+                    .append("Expires: ").append(expiryLabel(a.expiresAt(), now)).append("<br/><br/>");
         }
         sb.append("</div>");
         return sb.toString();

@@ -57,6 +57,7 @@ public class EmbargoCommand extends PolicySubCommand {
         Bukkit.broadcastMessage("§l[TradeWar] §lEMBARGO! " + announceName(holder)
                 + " §ehas declared a total trade embargo against the Nation of §f" + target.getName() + "§e!");
         playGlobalAlert();
+        Agreements.breakForHostility(plugin, holder, new PolicyHolder(PolicyScope.NATION, target.getName()), "an embargo");
 
         String[][] fields = {{"Issued By", player.getName()}, {"Issuer", holder.label()}, {"Target Nation", target.getName()}};
         DiscordWebhook.sendEmbed(plugin, "New Embargo Issued", 12582912, fields);

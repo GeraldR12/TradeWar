@@ -54,6 +54,13 @@ public class TariffCommand extends PolicySubCommand {
             player.sendMessage("§c[TW] You cannot impose a tariff on yourself.");
             return;
         }
+        PolicyHolder targetHolder = Agreements.governingTarget(target.type(), target.name());
+        PolicySet own = plugin.getData().get(holder);
+        if (own != null && own.hasActiveAgreementWith(targetHolder, System.currentTimeMillis())) {
+            player.sendMessage("§c[TW] You have a trade agreement with the " + targetHolder.label() + ". End it first with "
+                    + scope.command() + " agreement remove " + targetHolder.key() + ".");
+            return;
+        }
 
         double percentage;
         try {

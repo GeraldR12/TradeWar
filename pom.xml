@@ -6,7 +6,7 @@
 
     <groupId>com.nextinngames</groupId>
     <artifactId>TradeWar</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.2</version>
     <packaging>jar</packaging>
 
     <name>TradeWar</name>
@@ -103,6 +103,13 @@
             <artifactId>VaultAPI</artifactId>
             <version>1.7</version>
             <scope>provided</scope>
+            <exclusions>
+                <!-- VaultAPI pulls in Bukkit 1.13.1, which would shadow paper-api's newer classes. -->
+                <exclusion>
+                    <groupId>org.bukkit</groupId>
+                    <artifactId>bukkit</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>io.papermc.paper</groupId>

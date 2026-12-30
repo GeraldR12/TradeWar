@@ -156,4 +156,43 @@ class TradeStatusAggregatorTest {
         assertEquals(4, warnings.size());
         assertFalse(warnings.stream().anyMatch(w -> w.contains("London")));
     }
+
+    private static PolicySet agreements(com.nextinngames.tradeWar.policy.TradeAgreement... agreements) {
+        PolicySet set = new PolicySet();
+        for (com.nextinngames.tradeWar.policy.TradeAgreement agreement : agreements) {
+            set.putAgreement(agreement);
+        }
+        return set;
+    }
+
+    @Test
+    void agreementsShowOnEveryTownOfBothSides() {
+        Map<String, PolicySet> nations = Map.of(
+                "Cuba", agreements(new com.nextinngames.tradeWar.policy.TradeAgreement(Tariff.TOWN, "Freeport", "IRON_INGOT", 10.0, 0L)));
+        Map<String, PolicySet> towns = Map.of(
+                "Freeport", agreements(new com.nextinngames.tradeWar.policy.TradeAgreement(Tariff.NATION, "Cuba", "IRON_INGOT", 10.0, 0L)));
+
+        Map<String, List<TradeStatusAggregator.AgreementEntry>> result =
+                aggregator.aggregateAgreements(TOWNS, NATIONS, TOWNS_BY_NATION, nations, towns, NOW);
+
+        assertEquals(Set.of("Havana", "Santiago", "Freeport"), result.keySet());
+        assertEquals("Freeport", result.get("Havana").get(0).partner());
+        assertEquals("Cuba (nation)", result.get("Freeport").get(0).partner());
+        assertEquals("IRON_INGOT", result.get("Santiago").get(0).item());
+    }
+
+    @Test
+    void expiredOrStaleAgreementsAreNotShown() {
+        Map<String, PolicySet> nations = Map.of(
+                "Cuba", agreements(
+                        new com.nextinngames.tradeWar.policy.TradeAgreement(Tariff.NATION, "UnitedKingdom", null, 5.0, NOW - 1),
+                        new com.nextinngames.tradeWar.policy.TradeAgreement(Tariff.NATION, "Atlantis", null, 5.0, 0L),
+                        // London is in a nation now, so a town agreement with it is paused.
+                        new com.nextinngames.tradeWar.policy.TradeAgreement(Tariff.TOWN, "London", null, 5.0, 0L)));
+        // Santiago's own agreement is paused while it is part of Cuba.
+        Map<String, PolicySet> towns = Map.of(
+                "Santiago", agreements(new com.nextinngames.tradeWar.policy.TradeAgreement(Tariff.TOWN, "Tortuga", null, 5.0, 0L)));
+
+        assertTrue(aggregator.aggregateAgreements(TOWNS, NATIONS, TOWNS_BY_NATION, nations, towns, NOW).isEmpty());
+    }
 }

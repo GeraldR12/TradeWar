@@ -53,6 +53,15 @@ abstract class PolicySubCommand implements CommandExecutor, TabCompleter {
 
     protected abstract void list(Player player, PolicyHolder holder);
 
+    /** Actions besides add/remove/list this subcommand handles in {@link #extra}; they require the manager right. */
+    protected Set<String> extraActions() {
+        return Set.of();
+    }
+
+    protected void extra(Player player, PolicyHolder holder, String action, String[] args) {
+        sendHelp(player);
+    }
+
     @Override
     public final boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (!(sender instanceof Player player)) {
@@ -60,7 +69,8 @@ abstract class PolicySubCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
-        if (!action.equals("add") && !action.equals("remove") && !action.equals("list")) {
+        boolean isExtra = extraActions().contains(action);
+        if (!isExtra && !action.equals("add") && !action.equals("remove") && !action.equals("list")) {
             sendHelp(player);
             return true;
         }
@@ -72,7 +82,8 @@ abstract class PolicySubCommand implements CommandExecutor, TabCompleter {
         switch (action) {
             case "add" -> add(player, holder, args);
             case "remove" -> remove(player, holder, args);
-            default -> list(player, holder);
+            case "list" -> list(player, holder);
+            default -> extra(player, holder, action, args);
         }
         return true;
     }
