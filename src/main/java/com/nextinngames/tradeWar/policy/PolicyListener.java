@@ -15,7 +15,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -29,6 +31,11 @@ import java.util.UUID;
  */
 public class PolicyListener implements Listener {
     private final TradeWar plugin;
+    /** QuickShop fires several click events for one click; this remembers the last notice so it is sent once. */
+    private final Map<UUID, LastNotice> lastNotice = new HashMap<>();
+    private static final long NOTICE_COOLDOWN_MILLIS = 1000L;
+
+    private record LastNotice(String shopKey, long time) {}
 
     public PolicyListener(TradeWar plugin) {
         this.plugin = plugin;
@@ -130,6 +137,7 @@ public class PolicyListener implements Listener {
         Player clicker = event.user().getBukkitPlayer().orElse(null);
         Shop shop = event.shop().orElse(null);
         if (clicker == null || shop == null) return;
+        if (isRepeatClick(clicker, shop)) return;
         Quote quote = quote(shop, clicker, 1);
         if (quote != null) {
             clicker.sendMessage("§e[TradeWar] The " + quote.holder().label() + " charges you a §c"
@@ -142,6 +150,14 @@ public class PolicyListener implements Listener {
                     + PolicyRules.formatPercent(discount.percentage()) + "% §aoff. Price per item after the refund: §f"
                     + formatMoney(shop.getPrice() - discount.amount()));
         }
+    }
+
+    private boolean isRepeatClick(Player clicker, Shop shop) {
+        String shopKey = shop.getLocation().getWorld().getName() + ":" + shop.getLocation().getBlockX() + ":"
+                + shop.getLocation().getBlockY() + ":" + shop.getLocation().getBlockZ();
+        long now = System.currentTimeMillis();
+        LastNotice last = lastNotice.put(clicker.getUniqueId(), new LastNotice(shopKey, now));
+        return last != null && last.shopKey().equals(shopKey) && now - last.time() < NOTICE_COOLDOWN_MILLIS;
     }
 
     /**
